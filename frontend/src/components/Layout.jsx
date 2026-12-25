@@ -8,13 +8,14 @@ import {
   Package,
   PackageSearch,
   ShieldCheck,
-  UserCircle2,
 } from 'lucide-react';
-import { ApiError, getOperatorToken, opsApi, setOperatorToken } from '../api/opsClient.js';
+import { opsApi } from '../api/opsClient.js';
 
 const OperatorContext = createContext({
-  operatorId: 'ops-1',
+  operatorId: 'ops-user',
   setOperatorId: () => undefined,
+  operatorRole: 'operator',
+  authEnforced: false,
 });
 
 export function useOperator() {
@@ -43,24 +44,8 @@ function getBreadcrumb(pathname) {
 
 export function Layout({ children }) {
   const location = useLocation();
-  const [operatorId, setOperatorId] = useState(() => {
-    try {
-      return window.localStorage.getItem('dellivery_operator_id') || 'ops-1';
-    } catch {
-      return 'ops-1';
-    }
-  });
+  const [operatorId, setOperatorId] = useState('ops-user');
   const [healthState, setHealthState] = useState('checking');
-
-  useEffect(() => {
-    try {
-      if (operatorId.trim()) {
-        window.localStorage.setItem('dellivery_operator_id', operatorId.trim());
-      }
-    } catch {
-      // Ignore storage restrictions.
-    }
-  }, [operatorId]);
 
   useEffect(() => {
     let active = true;
@@ -77,54 +62,12 @@ export function Layout({ children }) {
     };
   }, []);
 
-  const [operatorRole, setOperatorRole] = useState(null);
-  const [authEnforced, setAuthEnforced] = useState(false);
-  const [tokenInput, setTokenInput] = useState('');
-  const [hasToken, setHasToken] = useState(() => Boolean(getOperatorToken()));
-  const [authStatusMsg, setAuthStatusMsg] = useState(null);
-
-  async function refreshIdentity() {
-    try {
-      const me = await opsApi.getMe();
-      setOperatorRole(me.role || null);
-      setAuthEnforced(Boolean(me.auth_enforced));
-      if (me.auth_enforced && me.operator_id) {
-        setOperatorId(me.operator_id);
-      }
-      setAuthStatusMsg(null);
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        setOperatorRole(null);
-        setAuthEnforced(true);
-        setAuthStatusMsg('Sign in with a valid operator token.');
-      }
-    }
-  }
-
-  useEffect(() => {
-    void refreshIdentity();
-  }, [hasToken]);
-
-  function handleSaveToken() {
-    const cleaned = tokenInput.trim();
-    if (!cleaned) return;
-    setOperatorToken(cleaned);
-    setTokenInput('');
-    setHasToken(true);
-  }
-
-  function handleLogout() {
-    setOperatorToken('');
-    setTokenInput('');
-    setHasToken(false);
-    setOperatorRole(null);
-    setAuthStatusMsg('Signed out.');
-  }
-
   const breadcrumb = getBreadcrumb(location.pathname);
 
   return (
-    <OperatorContext.Provider value={{ operatorId, setOperatorId, operatorRole, authEnforced }}>
+    <OperatorContext.Provider
+      value={{ operatorId, setOperatorId, operatorRole: 'operator', authEnforced: false }}
+    >
       <div className="min-h-screen bg-[#f4f6f5] text-slate-900 lg:flex">
         {/* Enterprise light sidebar */}
         <aside className="flex w-full shrink-0 flex-col border-b border-slate-200/80 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:border-b-0 lg:border-r">
@@ -190,66 +133,13 @@ export function Layout({ children }) {
             </NavLink>
           </nav>
 
-          {/* Compact Operator Identity Card */}
+          {/* Bottom spacer */}
           <div className="hidden p-4 lg:block">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-                  <UserCircle2 className="h-3.5 w-3.5 text-teal-700" />
-                  Operator ID
-                </label>
-                <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500 ring-1 ring-inset ring-slate-200/80">
-                  Audit Tag
-                </span>
-              </div>
-              <input
-                type="text"
-                value={operatorId}
-                onChange={(e) => setOperatorId(e.target.value)}
-                disabled={authEnforced}
-                placeholder="e.g. ops-1"
-                maxLength={64}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-slate-800 placeholder-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:bg-slate-100 disabled:text-slate-500"
-              />
-              <div className="mt-2.5 border-t border-slate-200/70 pt-2.5">
-                <div className="mb-1.5 flex items-center justify-between text-[10px]">
-                  <span className="font-semibold text-slate-500">Session Token</span>
-                  {operatorRole && (
-                    <span className="rounded bg-teal-50 px-1.5 py-0.5 font-semibold uppercase text-teal-800">
-                      {operatorRole}
-                    </span>
-                  )}
-                </div>
-                {hasToken ? (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                  >
-                    Sign Out
-                  </button>
-                ) : (
-                  <div className="flex gap-1.5">
-                    <input
-                      type="password"
-                      value={tokenInput}
-                      onChange={(e) => setTokenInput(e.target.value)}
-                      placeholder="Bearer token"
-                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-800 placeholder-slate-400 focus:border-teal-600 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveToken}
-                      className="rounded-lg bg-teal-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-teal-800"
-                    >
-                      Use
-                    </button>
-                  </div>
-                )}
-                {authStatusMsg && (
-                  <p className="mt-1 text-[10px] text-amber-700">{authStatusMsg}</p>
-                )}
-              </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-[11px] text-slate-500">
+              <p className="font-semibold text-slate-700">Public Operations View</p>
+              <p className="mt-0.5 text-[10px] leading-relaxed">
+                Customer PII and API keys are masked server-side.
+              </p>
             </div>
           </div>
         </aside>

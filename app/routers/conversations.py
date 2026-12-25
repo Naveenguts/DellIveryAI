@@ -71,7 +71,7 @@ def bootstrap_customer_session(
             details={"retry_after": retry_after},
         )
 
-    if is_auth_enforced() and not (cfg.customer_session_secret or "").strip():
+    if not (cfg.customer_session_secret or "").strip():
         raise AppError(
             message="Customer session authentication is not configured on the server.",
             error_code="CUSTOMER_AUTH_NOT_CONFIGURED",

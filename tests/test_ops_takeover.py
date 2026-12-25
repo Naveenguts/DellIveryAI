@@ -79,9 +79,14 @@ class _TakeoverEnv:
             tenant_id=compute_tenant_id("MOCK_OPS_KEY"),
         )
 
+        from app.core.auth import AuthenticatedOperator, require_ops_operator
+
         self.app = create_app()
         self.app.dependency_overrides[get_ops_control_service] = lambda: self.control
         self.app.dependency_overrides[get_ops_service] = lambda: self.ops_service
+        self.app.dependency_overrides[require_ops_operator] = lambda: AuthenticatedOperator(
+            operator_id="test-op", role="operator", enforced=False
+        )
         self.http = TestClient(self.app)
 
         self.conv = self.conv_service.create_conversation(

@@ -13,34 +13,11 @@ export class ApiError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 15000;
-const OPERATOR_TOKEN_STORAGE_KEY = 'dellivery_ops_bearer_token';
-
-export function getOperatorToken() {
-  try {
-    return window.sessionStorage.getItem(OPERATOR_TOKEN_STORAGE_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setOperatorToken(token) {
-  try {
-    const cleaned = (token || '').trim();
-    if (cleaned) {
-      window.sessionStorage.setItem(OPERATOR_TOKEN_STORAGE_KEY, cleaned);
-    } else {
-      window.sessionStorage.removeItem(OPERATOR_TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors in restricted browser contexts.
-  }
-}
 
 async function requestJson(path, init) {
   const hasBody = init?.body !== undefined && init?.body !== null;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
-  const operatorToken = getOperatorToken();
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -48,7 +25,6 @@ async function requestJson(path, init) {
       signal: init?.signal || controller.signal,
       headers: {
         ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-        ...(operatorToken ? { Authorization: `Bearer ${operatorToken}` } : {}),
         ...(init?.headers || {}),
       },
     });

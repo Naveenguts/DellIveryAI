@@ -172,11 +172,11 @@ def test_auth_rbac_spoofing_and_public_endpoints(
         get_settings.cache_clear()
 
 
-def test_production_fails_closed_without_keys_and_hides_docs(
+def test_production_fails_closed_when_auth_enabled_without_keys_and_hides_docs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("APP_ENV", "production")
-    monkeypatch.setenv("OPS_AUTH_ENABLED", "false")  # must still fail closed in prod!
+    monkeypatch.setenv("OPS_AUTH_ENABLED", "true")
     monkeypatch.delenv("OPS_API_KEYS", raising=False)
     monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
     get_settings.cache_clear()
@@ -191,11 +191,99 @@ def test_production_fails_closed_without_keys_and_hides_docs(
             # /health stays public.
             assert client.get("/health").status_code == 200
 
-            # Auth fails closed with 503 when OPS_API_KEYS is missing.
+            # Auth fails closed with 503 when OPS_AUTH_ENABLED=true and OPS_API_KEYS is missing.
             resp = client.get("/api/v1/ops/conversations")
             assert resp.status_code == 503
             assert resp.json()["error"]["code"] == "AUTH_NOT_CONFIGURED"
     finally:
+        get_settings.cache_clear()
+
+
+def test_public_anonymous_access_preserves_docs_off_and_pii_safety(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("OPS_AUTH_ENABLED", "false")
+    monkeypatch.delenv("OPS_API_KEYS", raising=False)
+    monkeypatch.delenv("ENABLE_API_DOCS", raising=False)
+    get_settings.cache_clear()
+    saved = _setup_isolated_ops_app(tmp_path)
+    try:
+        public_app = create_app()
+        public_app.dependency_overrides.update(app.dependency_overrides)
+        with TestClient(public_app) as client:
+            # API docs remain hidden in production even in public browsing mode.
+            assert client.get("/docs").status_code == 404
+            assert client.get("/redoc").status_code == 404
+            assert client.get("/openapi.json").status_code == 404
+
+            # Public visitor can access intended endpoints without any operator token.
+            assert client.get("/health").status_code == 200
+            assert client.get("/api/v1/ops/demo-status").status_code == 200
+            convs = client.get("/api/v1/ops/conversations")
+            assert convs.status_code == 200
+            assert "customer_phone" not in convs.text
+            assert "customer_name" not in convs.text
+            me = client.get("/api/v1/ops/me")
+            assert me.status_code == 200
+            assert me.json() == {
+                "operator_id": "public-visitor",
+                "role": "viewer",
+                "auth_enforced": False,
+            }
+
+            # Anonymous read-only visitors are ALWAYS blocked from every operator mutation
+            # and from creating operator-scoped conversations/messages.
+            assert (
+                client.post(
+                    "/api/v1/ops/conversations/sec-conv-1/escalate",
+                    json={"operator_id": "anon", "reason": "test"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/ops/conversations/sec-conv-1/takeover",
+                    json={"operator_id": "anon", "reason": "test"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/ops/conversations/sec-conv-1/release",
+                    json={"operator_id": "anon", "note": "test"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/ops/conversations/sec-conv-1/reply",
+                    json={"operator_id": "anon", "text": "spoofed reply"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/conversations",
+                    json={"awb": "DLVSEC002", "ndr_reason": "CUSTOMER_NOT_REACHABLE"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    "/api/v1/conversations/sec-conv-1/messages",
+                    json={"text": "Anonymous message without token"},
+                ).status_code
+                == 403
+            )
+
+            # Anonymous visitors have NO raw/destructive TMS proxy endpoints.
+            assert client.post("/api/v1/ops/shipments/DLVSEC001/rto").status_code == 404
+            assert client.delete("/api/v1/ops/conversations/sec-conv-1").status_code == 404
+            assert client.post("/v1/shipments/DLVSEC001/reattempt").status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved)
         get_settings.cache_clear()
 
 

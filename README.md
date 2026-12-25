@@ -6,6 +6,25 @@ Dellivery Rescue AI helps logistics operations teams reduce Cash-on-Delivery (CO
 
 ---
 
+## Public Hackathon Evaluation (No Login Required)
+
+- **Live Frontend URL:** https://dell-ivery-ai-one.vercel.app/
+- **Access:** Open the URL directly — **no login, operator ID, or Bearer token is required** to explore the evaluation console.
+- **Evaluator Walkthrough:**
+  1. **Operations Dashboard (`/`):** View live sanitized NDR KPIs, rescue rate, and reason/brand breakdowns (shows syncing indicator on cold cache, never fake zeros).
+  2. **NDR Management (`/ndrs`):** Search by AWB, brand, reason, or city; filter by reason, shipment status, and chat status; paginate across NDR records.
+  3. **Shipment Detail (`/shipments/:awb`):** Inspect sanitized shipment state, timeline events, linked conversation, and TMS operation records (zero phone numbers, street addresses, or API keys).
+  4. **Conversations (`/conversations` & `/conversations/:id`):** Browse persisted threads and chronological timelines (including human escalation, takeover, operator reply, and release controls).
+  5. **Customer Chat Demo (`/demo/chat`):** Use **Simulated Customer Preview** for an instant local walkthrough, or **Live Backend API** to send messages through the real FastAPI workflow and configured Gemini LLM (each session receives its own short-lived, conversation-scoped `X-Customer-Session-Token` via `POST /api/v1/conversations/customer-sessions`).
+- **Security Boundaries in Public Evaluation Mode:**
+  - All secrets (`TMS_API_KEY`, `LLM_API_KEY`, `DATABASE_URL`, `CUSTOMER_SESSION_SECRET`) stay exclusively on the Render backend.
+  - Customer PII is masked/excluded from API responses, logs, and LLM prompts.
+  - No unrestricted or destructive TMS write endpoints are exposed; every TMS write requires explicit customer confirmation, backend validation, and persisted idempotency.
+  - Official challenge evaluation API (`/api/eval/*`) contracts remain intact.
+  - Strict operator RBAC can be enabled anytime via `OPS_AUTH_ENABLED=true` + `OPS_API_KEYS`.
+
+---
+
 ## Table of Contents
 
 1. [Problem Statement & Business Impact](#1-problem-statement--business-impact)
@@ -289,7 +308,7 @@ Never commit real `.env` or `.env.local` files or expose API keys in logs or fro
 | `OPS_CACHE_TTL_SECONDS` | `20` | TTL for short-lived ops caches (validated 15–30s) |
 | `OPS_SNAPSHOT_TTL_SECONDS` | `180` | TTL for full NDR/metrics snapshot cache (validated 30–3600s) |
 | `DEMO_MOCK_TMS` | `false` | Independent mock TMS toggle (`true` routes reads/writes to in-process `DemoMockTMSTransport` labelled `MOCK TMS`) |
-| `OPS_AUTH_ENABLED` | `false` | Enables Bearer-token auth in dev/test; **always enforced in `APP_ENV=production`** (fails closed with HTTP `503` if keys missing) |
+| `OPS_AUTH_ENABLED` | `false` | Defaults to `false` so the public app (`https://dell-ivery-ai-one.vercel.app/`) works without a login prompt. Set `true` with `OPS_API_KEYS` to enforce strict fail-closed Bearer-token RBAC |
 | `OPS_API_KEYS` | *(empty / secret)* | Comma-separated `token:operator_id:role` entries (`viewer`, `operator`, `admin`). Never commit real tokens |
 | `CUSTOMER_SESSION_SECRET` | *(empty / secret)* | HMAC-SHA256 signing secret for short-lived conversation-scoped customer chat tokens (`X-Customer-Session-Token`). Never expose to the frontend |
 | `CUSTOMER_SESSION_TTL_SECONDS` | `3600` | Lifetime of issued customer session tokens (seconds) |
@@ -358,15 +377,15 @@ npm run build
 - **Health check path:** `/health`
 - **Recommended Render environment variables:**
   - `APP_ENV=production`, `DEBUG=false`, `ENABLE_API_DOCS=false`
-  - `CORS_ORIGINS=https://<your-deployed-frontend-domain>`
+  - `CORS_ORIGINS=https://dell-ivery-ai-one.vercel.app`
   - `DATABASE_URL=<Render PostgreSQL URL>` (`postgres://` URLs are normalized automatically to `postgresql://`)
-  - `OPS_AUTH_ENABLED=true`, `OPS_API_KEYS=<strong-random-tokens-in-token:operator_id:role-format>`
+  - `OPS_AUTH_ENABLED=false` (public browsing mode — set `true` and add `OPS_API_KEYS` only if you want operator login protection)
   - `CUSTOMER_SESSION_SECRET=<strong-random-secret>`, `CUSTOMER_SESSION_TTL_SECONDS=3600`
   - `INBOUND_RATE_LIMIT_PER_MINUTE=120`, `TRUST_PROXY_HEADERS=true`
   - `LLM_PROVIDER=openai`, `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL=<your-model>`, `LLM_API_KEY=<private-key>`
   - `TMS_BASE_URL=https://d2fx6o52qv8n2b.cloudfront.net`, `TMS_API_KEY=<private-key>`, `DEMO_MOCK_TMS=false`
 
-*(Never bake operator tokens or `CUSTOMER_SESSION_SECRET` into Vite env vars or frontend bundles. Operators paste their Bearer token into the sidebar Session Token field, stored only in `sessionStorage`.)*
+*(No operator login or Bearer token is required in the frontend by default. Secrets remain strictly backend-only; PII masking, inbound rate limiting, CORS restrictions, confirmation gates, and conversation-scoped customer tokens remain active.)*
 
 ### Run Backend Tests
 

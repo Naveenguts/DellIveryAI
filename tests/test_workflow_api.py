@@ -63,8 +63,17 @@ def _make_client(tmp_path: Path, responder, tms: AsyncMock | None = None):
         confidence_threshold=0.6,
         today_provider=lambda: FIXED_MONDAY,
     )
+    from app.core.auth import (
+        AuthenticatedOperator,
+        require_conversation_access,
+        require_customer_or_operator,
+    )
+
+    test_op = AuthenticatedOperator(operator_id="test-op", role="operator", enforced=False)
     app.dependency_overrides[get_conversation_service] = lambda: conv_svc
     app.dependency_overrides[get_ndr_workflow_service] = lambda: wf
+    app.dependency_overrides[require_conversation_access] = lambda: test_op
+    app.dependency_overrides[require_customer_or_operator] = lambda: test_op
     return conv_svc, llm, mock_tms, TestClient(app)
 
 

@@ -92,9 +92,14 @@ def _build_env(
         llm_provider=llm_provider,
         tool_executor=AgentToolExecutor(tms),  # type: ignore[arg-type]
     )
+    from app.core.auth import AuthenticatedOperator, require_customer_or_operator
+
     app = create_app()
     app.dependency_overrides[get_conversation_service] = lambda: conv_service
     app.dependency_overrides[get_ndr_workflow_service] = lambda: workflow
+    app.dependency_overrides[require_customer_or_operator] = lambda: AuthenticatedOperator(
+        operator_id="test-op", role="operator", enforced=False
+    )
     return TestClient(app), conv_service, tms
 
 

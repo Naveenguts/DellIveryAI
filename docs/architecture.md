@@ -233,7 +233,7 @@ sequenceDiagram
 4. **Human Takeover & Operator RBAC**
    - Takeover uses `human_takeover=true` in `structured_outcome` under atomic row-locked mutations (`SELECT ... FOR UPDATE` in PostgreSQL, `BEGIN IMMEDIATE` in SQLite).
    - While active, AI replies, LLM calls, and automatic TMS writes are paused; customer messages continue saving so operators see them; `STOP` opt-out remains active; releasing clears takeover without executing any pending writes.
-   - All `/api/v1/ops/*` reads require `viewer`+ and all mutations require `operator`+. When auth is enforced (always in `APP_ENV=production`), `operator_id` is derived strictly from the authenticated token rather than the request body.
+   - All `/api/v1/ops/*` endpoints work publicly without login when `OPS_AUTH_ENABLED=false` (default showcase mode for `https://dell-ivery-ai-one.vercel.app/`), while rate limiting, CORS, PII masking, confirmation gates, and `STOP` opt-out remain active. Setting `OPS_AUTH_ENABLED=true` with `OPS_API_KEYS` enables strict fail-closed Bearer-token RBAC (`viewer`+ reads, `operator`+ mutations, `operator_id` derived strictly from the token).
 
 5. **Customer Session Bootstrap & Token Isolation**
    - Customer browsers call `POST /api/v1/conversations/customer-sessions` (`10 req/min` per IP), which always creates a server-generated UUID and returns a short-lived HMAC-SHA256 `X-Customer-Session-Token` scoped to that conversation ID.

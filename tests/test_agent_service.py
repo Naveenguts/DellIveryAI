@@ -352,8 +352,13 @@ def test_post_message_endpoint_and_persistence(tmp_path: Path):
         customer_language="en",
     )
 
+    from app.core.auth import AuthenticatedOperator, require_customer_or_operator
+
     app.dependency_overrides[get_conversation_service] = lambda: conv_svc
     app.dependency_overrides[get_ndr_workflow_service] = lambda: wf
+    app.dependency_overrides[require_customer_or_operator] = lambda: AuthenticatedOperator(
+        operator_id="test-op", role="operator", enforced=False
+    )
     try:
         with TestClient(app) as client:
             resp = client.post(

@@ -87,11 +87,15 @@ def extract_bearer_token(authorization: str | None) -> str | None:
 
 
 def is_auth_enforced() -> bool:
-    """Always enforce authentication in production or when `OPS_AUTH_ENABLED=true`."""
-    cfg = get_settings()
-    if cfg.app_env.strip().lower() == "production":
-        return True
-    return bool(cfg.ops_auth_enabled)
+    """
+    Enforce Bearer-token authentication when `OPS_AUTH_ENABLED=true`.
+
+    Defaults to `false` so the public web application can be browsed without
+    a login prompt while still enforcing rate limiting, CORS, PII masking,
+    confirmation gates, and conversation-scoped customer tokens. Setting
+    `OPS_AUTH_ENABLED=true` activates strict fail-closed RBAC in any environment.
+    """
+    return bool(get_settings().ops_auth_enabled)
 
 
 def authenticate_bearer_request(
@@ -99,11 +103,19 @@ def authenticate_bearer_request(
 ) -> AuthenticatedOperator:
     """
     Authenticate caller using constant-time Bearer token comparison.
-    Fails closed when `APP_ENV=production` or `OPS_AUTH_ENABLED=true`.
+
+    - When a Bearer token is supplied, it is always verified against `OPS_API_KEYS`.
+    - When `OPS_AUTH_ENABLED=true`, missing/invalid tokens return HTTP 401 and
+      missing/malformed `OPS_API_KEYS` fails closed with HTTP 503.
+    - When `OPS_AUTH_ENABLED=false` and no Authorization header is sent, the
+      caller receives a **read-only `viewer`** identity (`public-visitor`).
+      Anonymous visitors are ALWAYS rejected by operator/admin dependencies.
     """
     cfg = get_settings()
-    if not is_auth_enforced():
-        return AuthenticatedOperator(operator_id="dev-local", role="admin", enforced=False)
+    supplied = extract_bearer_token(authorization)
+
+    if not is_auth_enforced() and not supplied:
+        return AuthenticatedOperator(operator_id="public-visitor", role="viewer", enforced=False)
 
     try:
         configured = parse_ops_api_keys(cfg.ops_api_keys)
@@ -121,7 +133,6 @@ def authenticate_bearer_request(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
-    supplied = extract_bearer_token(authorization)
     if not supplied:
         raise AppError(
             message="Missing or malformed Authorization Bearer token.",
@@ -144,11 +155,11 @@ def authenticate_bearer_request(
     return matched
 
 
-def _require_roles(allowed: frozenset[str]):
+def _require_roles(allowed: frozenset[str], *, always_enforce: bool = False):
     def _dep(
         principal: AuthenticatedOperator = Depends(authenticate_bearer_request),
     ) -> AuthenticatedOperator:
-        if principal.enforced and principal.role not in allowed:
+        if (always_enforce or principal.enforced) and principal.role not in allowed:
             raise AppError(
                 message=f"Role '{principal.role}' is not permitted for this action.",
                 error_code="FORBIDDEN",
@@ -160,8 +171,9 @@ def _require_roles(allowed: frozenset[str]):
 
 
 require_ops_viewer = _require_roles(frozenset({"viewer", "operator", "admin"}))
-require_ops_operator = _require_roles(frozenset({"operator", "admin"}))
-require_conversation_access = _require_roles(frozenset({"operator", "admin"}))
+require_ops_operator = _require_roles(frozenset({"operator", "admin"}), always_enforce=True)
+require_ops_admin = _require_roles(frozenset({"admin"}), always_enforce=True)
+require_conversation_access = _require_roles(frozenset({"operator", "admin"}), always_enforce=True)
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -282,10 +294,10 @@ def require_customer_or_operator(
     Allow `POST /api/v1/conversations/{conversation_id}/messages` with EITHER:
     - A valid `operator`/`admin` Bearer token, OR
     - A valid short-lived `X-Customer-Session-Token` scoped to `conversation_id`.
-    """
-    if not is_auth_enforced():
-        return AuthenticatedOperator(operator_id="dev-local", role="admin", enforced=False)
 
+    Anonymous callers with no valid customer or operator token are ALWAYS rejected
+    (even when `OPS_AUTH_ENABLED=false`).
+    """
     if customer_token and customer_token.strip():
         cid = verify_customer_token(customer_token, conversation_id)
         return AuthenticatedOperator(operator_id=f"customer:{cid}", role="operator", enforced=True)

@@ -35,7 +35,12 @@ def conv_service(tmp_path: Path) -> ConversationService:
 
 @pytest.fixture()
 def api_client(conv_service: ConversationService):
+    from app.core.auth import AuthenticatedOperator, require_conversation_access
+
     app.dependency_overrides[get_conversation_service] = lambda: conv_service
+    app.dependency_overrides[require_conversation_access] = lambda: AuthenticatedOperator(
+        operator_id="test-op", role="operator", enforced=False
+    )
     try:
         with TestClient(app) as client:
             yield client

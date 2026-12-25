@@ -169,6 +169,14 @@ def test_mock_tms_independent_workflow_pagination_and_metrics(tmp_path: Path) ->
     all_pages = asyncio.run(tms_service.get_all_ndrs())
     snapshot_store.complete_refresh("mock-tms-test", all_pages[0]["data"])
 
+    from app.core.auth import (
+        AuthenticatedOperator,
+        require_conversation_access,
+        require_customer_or_operator,
+        require_ops_operator,
+    )
+
+    test_op = AuthenticatedOperator(operator_id="test-op", role="operator", enforced=False)
     saved = dict(app.dependency_overrides)
     app.dependency_overrides[get_conversation_service] = lambda: conv_service
     app.dependency_overrides[get_ndr_workflow_service] = lambda: workflow
@@ -176,6 +184,9 @@ def test_mock_tms_independent_workflow_pagination_and_metrics(tmp_path: Path) ->
     app.dependency_overrides[get_ops_metrics_service] = lambda: ops_service
     app.dependency_overrides[get_ops_conversations_service] = lambda: ops_service
     app.dependency_overrides[get_ops_control_service] = lambda: ops_control
+    app.dependency_overrides[require_conversation_access] = lambda: test_op
+    app.dependency_overrides[require_customer_or_operator] = lambda: test_op
+    app.dependency_overrides[require_ops_operator] = lambda: test_op
 
     try:
         with TestClient(app) as client:
