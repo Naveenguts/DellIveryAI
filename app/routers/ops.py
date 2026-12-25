@@ -11,6 +11,11 @@ Routes (mounted under `/api/v1/ops`):
 
 from fastapi import APIRouter, Depends, Query
 
+from app.core.auth import (
+    AuthenticatedOperator,
+    require_ops_operator,
+    require_ops_viewer,
+)
 from app.core.config import get_settings
 from app.models.conversation import ConversationStatus, CustomerLanguage
 from app.models.ndr import NDRReasonCode
@@ -53,6 +58,7 @@ async def list_ops_ndrs(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     refresh: bool = Query(default=False, description="Force a background refresh from live TMS"),
+    _viewer: AuthenticatedOperator = Depends(require_ops_viewer),
     service: OpsService = Depends(get_ops_metrics_service),
 ) -> OpsNDRListResponse:
     return await service.list_ndrs(
@@ -74,6 +80,7 @@ async def list_ops_ndrs(
 )
 async def get_ops_shipment_detail(
     awb: str,
+    _viewer: AuthenticatedOperator = Depends(require_ops_viewer),
     service: OpsService = Depends(get_ops_service),
 ) -> OpsShipmentDetailResponse:
     return await service.get_shipment_detail(awb)
@@ -91,6 +98,7 @@ def list_ops_conversations(
     language: CustomerLanguage | None = Query(default=None),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
+    _viewer: AuthenticatedOperator = Depends(require_ops_viewer),
     service: OpsService = Depends(get_ops_conversations_service),
 ) -> OpsConversationListResponse:
     return service.list_conversations(
@@ -110,6 +118,7 @@ def list_ops_conversations(
 )
 async def get_ops_conversation_timeline(
     conversation_id: str,
+    _viewer: AuthenticatedOperator = Depends(require_ops_viewer),
     service: OpsService = Depends(get_ops_service),
 ) -> OpsTimelineResponse:
     return await service.get_conversation_timeline(conversation_id)
@@ -122,6 +131,7 @@ async def get_ops_conversation_timeline(
 )
 async def get_ops_metrics(
     refresh: bool = Query(default=False, description="Force a background refresh from live TMS"),
+    _viewer: AuthenticatedOperator = Depends(require_ops_viewer),
     service: OpsService = Depends(get_ops_metrics_service),
 ) -> OpsMetricsResponse:
     return await service.get_metrics(force_refresh=refresh)
@@ -135,12 +145,14 @@ async def get_ops_metrics(
 def escalate_ops_conversation(
     conversation_id: str,
     payload: OpsEscalateRequest,
+    principal: AuthenticatedOperator = Depends(require_ops_operator),
     control: OpsControlService = Depends(get_ops_control_service),
 ) -> OpsActionResponse:
+    effective_operator = principal.operator_id if principal.enforced else payload.operator_id
     return control.escalate(
         conversation_id,
         reason=payload.reason,
-        operator_id=payload.operator_id,
+        operator_id=effective_operator,
     )
 
 
@@ -152,11 +164,13 @@ def escalate_ops_conversation(
 def takeover_ops_conversation(
     conversation_id: str,
     payload: OpsTakeoverRequest,
+    principal: AuthenticatedOperator = Depends(require_ops_operator),
     control: OpsControlService = Depends(get_ops_control_service),
 ) -> OpsActionResponse:
+    effective_operator = principal.operator_id if principal.enforced else payload.operator_id
     return control.takeover(
         conversation_id,
-        operator_id=payload.operator_id,
+        operator_id=effective_operator,
         reason=payload.reason,
     )
 
@@ -169,11 +183,13 @@ def takeover_ops_conversation(
 def release_ops_conversation(
     conversation_id: str,
     payload: OpsReleaseRequest,
+    principal: AuthenticatedOperator = Depends(require_ops_operator),
     control: OpsControlService = Depends(get_ops_control_service),
 ) -> OpsActionResponse:
+    effective_operator = principal.operator_id if principal.enforced else payload.operator_id
     return control.release(
         conversation_id,
-        operator_id=payload.operator_id,
+        operator_id=effective_operator,
         note=payload.note,
     )
 
@@ -186,13 +202,29 @@ def release_ops_conversation(
 def reply_ops_conversation(
     conversation_id: str,
     payload: OpsOperatorReplyRequest,
+    principal: AuthenticatedOperator = Depends(require_ops_operator),
     control: OpsControlService = Depends(get_ops_control_service),
 ) -> OpsOperatorReplyResponse:
+    effective_operator = principal.operator_id if principal.enforced else payload.operator_id
     return control.reply(
         conversation_id,
-        operator_id=payload.operator_id,
+        operator_id=effective_operator,
         text=payload.text,
     )
+
+
+@router.get(
+    "/me",
+    summary="Return the authenticated caller identity and role",
+)
+def get_ops_me(
+    principal: AuthenticatedOperator = Depends(require_ops_viewer),
+) -> dict[str, object]:
+    return {
+        "operator_id": principal.operator_id,
+        "role": principal.role,
+        "auth_enforced": principal.enforced,
+    }
 
 
 @router.get(

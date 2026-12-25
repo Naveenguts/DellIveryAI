@@ -26,7 +26,7 @@ from app.models.conversation import (
     MessageSender,
 )
 from app.models.ndr import NDRReasonCode
-from app.services.conversation_store import SQLiteConversationStore
+from app.services.conversation_store import SQLiteConversationStore, get_conversation_store
 
 logger = logging.getLogger(__name__)
 
@@ -448,6 +448,6 @@ class ConversationService:
 
 @lru_cache(maxsize=1)
 def get_conversation_service() -> ConversationService:
-    """Return a cached `ConversationService` backed by `settings.conversations_db_path`."""
+    """Return a cached `ConversationService` using PostgreSQL if DATABASE_URL is set, else SQLite."""
     settings = get_settings()
-    return ConversationService(SQLiteConversationStore(settings.conversations_db_path))
+    return ConversationService(get_conversation_store(settings.conversations_db_path))

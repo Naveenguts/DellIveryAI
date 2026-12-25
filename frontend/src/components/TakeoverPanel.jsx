@@ -13,8 +13,9 @@ import { ConfirmDialog } from './ConfirmDialog.jsx';
 import { useOperator } from './Layout.jsx';
 
 export function TakeoverPanel({ conversation, onUpdated }) {
-  const { operatorId } = useOperator();
+  const { operatorId, operatorRole } = useOperator();
   const cleanOperatorId = operatorId.trim();
+  const isViewerOnly = operatorRole === 'viewer';
 
   const [reason, setReason] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -30,11 +31,11 @@ export function TakeoverPanel({ conversation, onUpdated }) {
     conversation.takeover_owner !== cleanOperatorId;
   const ownedByMe = isTakenOver && !ownedByOther;
 
-  const canEscalate = !isOptedOut && !busyAction;
+  const canEscalate = !isViewerOnly && !isOptedOut && !busyAction;
   const canTakeover =
-    !isOptedOut && !ownedByOther && !isTakenOver && Boolean(cleanOperatorId) && !busyAction;
-  const canRelease = ownedByMe && Boolean(cleanOperatorId) && !busyAction;
-  const canReply = ownedByMe && !isOptedOut && Boolean(cleanOperatorId) && !busyAction;
+    !isViewerOnly && !isOptedOut && !ownedByOther && !isTakenOver && Boolean(cleanOperatorId) && !busyAction;
+  const canRelease = !isViewerOnly && ownedByMe && Boolean(cleanOperatorId) && !busyAction;
+  const canReply = !isViewerOnly && ownedByMe && !isOptedOut && Boolean(cleanOperatorId) && !busyAction;
 
   async function executeDialogAction() {
     if (!pendingDialog) return;
@@ -102,6 +103,15 @@ export function TakeoverPanel({ conversation, onUpdated }) {
             {cleanOperatorId || 'no operator'}
           </span>
         </div>
+
+        {isViewerOnly && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+            <span>
+              Read-only <strong>viewer</strong> role: escalation, takeover, release, and operator replies are disabled.
+            </span>
+          </div>
+        )}
 
         {isOptedOut && (
           <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">

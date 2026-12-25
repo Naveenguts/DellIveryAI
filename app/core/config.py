@@ -103,6 +103,14 @@ class Settings:
         default_factory=lambda: float(os.getenv("TMS_OPERATION_LEASE_SECONDS", "90.0"))
     )
 
+    # Optional PostgreSQL connection URL (e.g., Render PostgreSQL).
+    # When set, conversation & idempotency stores automatically use PostgreSQL.
+    # `repr=False` prevents exposing credentials in logs or tracebacks.
+    database_url: str | None = field(
+        default_factory=lambda: (os.getenv("DATABASE_URL") or "").strip() or None,
+        repr=False,
+    )
+
     # Persistent SQLite database tracking TMS write operations for idempotency.
     idempotency_db_path: Path = field(
         default_factory=lambda: (
@@ -167,6 +175,38 @@ class Settings:
         default_factory=lambda: _parse_bool(os.getenv("DEMO_MOCK_TMS"), default=False)
     )
 
+    # Operator authentication & RBAC (always enforced in APP_ENV=production).
+    # `OPS_API_KEYS` uses comma-separated `token:operator_id:role` format.
+    ops_auth_enabled: bool = field(
+        default_factory=lambda: _parse_bool(os.getenv("OPS_AUTH_ENABLED"), default=False)
+    )
+    ops_api_keys: str | None = field(
+        default_factory=lambda: (os.getenv("OPS_API_KEYS") or "").strip() or None,
+        repr=False,
+    )
+    # Disable Swagger docs, ReDoc, and OpenAPI schema in production unless explicitly enabled.
+    enable_api_docs: bool = field(
+        default_factory=lambda: _parse_bool(
+            os.getenv("ENABLE_API_DOCS"),
+            default=os.getenv("APP_ENV", "development").strip().lower() != "production",
+        )
+    )
+    # Inbound rate limiting (protects API & LLM/TMS quotas from flooding).
+    inbound_rate_limit_per_minute: int = field(
+        default_factory=lambda: int(os.getenv("INBOUND_RATE_LIMIT_PER_MINUTE", "120"))
+    )
+    trust_proxy_headers: bool = field(
+        default_factory=lambda: _parse_bool(os.getenv("TRUST_PROXY_HEADERS"), default=False)
+    )
+    # Short-lived HMAC-signed conversation-scoped tokens for customer chat clients.
+    customer_session_secret: str | None = field(
+        default_factory=lambda: (os.getenv("CUSTOMER_SESSION_SECRET") or "").strip() or None,
+        repr=False,
+    )
+    customer_session_ttl_seconds: int = field(
+        default_factory=lambda: int(os.getenv("CUSTOMER_SESSION_TTL_SECONDS", "3600"))
+    )
+
     def __post_init__(self) -> None:
         min_buffer_seconds = 15.0
         if (
@@ -223,6 +263,13 @@ class Settings:
             or not (30.0 <= self.ops_snapshot_ttl_seconds <= 3600.0)
         ):
             raise ValueError("OPS_SNAPSHOT_TTL_SECONDS must be between 30.0 and 3600.0 seconds.")
+        if self.inbound_rate_limit_per_minute < 1:
+            raise ValueError("INBOUND_RATE_LIMIT_PER_MINUTE must be >= 1.")
+        if self.database_url is not None:
+            from app.core.database import normalize_database_url
+
+            normalized = normalize_database_url(self.database_url)
+            object.__setattr__(self, "database_url", normalized)
 
 
 @lru_cache(maxsize=1)

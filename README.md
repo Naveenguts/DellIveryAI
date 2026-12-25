@@ -272,8 +272,9 @@ Never commit real `.env` or `.env.local` files or expose API keys in logs or fro
 | `TMS_MAX_RETRIES` | `3` | Retry count for transient TMS errors |
 | `TMS_OPERATION_TIMEOUT_SECONDS` | `45` | Hard deadline for a complete TMS write |
 | `TMS_OPERATION_LEASE_SECONDS` | `90` | SQLite lease (must be ≥ deadline + 15s) |
-| `IDEMPOTENCY_DB_PATH` | `data/tms_operations.db` | SQLite DB for TMS write idempotency |
-| `CONVERSATIONS_DB_PATH` | `data/conversations.db` | SQLite DB for conversations & messages |
+| `DATABASE_URL` | *(blank / Render URL)* | Optional PostgreSQL connection string (`postgres://` normalized to `postgresql://`). When set, uses PostgreSQL for conversations & TMS idempotency; otherwise uses SQLite |
+| `IDEMPOTENCY_DB_PATH` | `data/tms_operations.db` | Local SQLite DB for TMS write idempotency (used when `DATABASE_URL` is unset) |
+| `CONVERSATIONS_DB_PATH` | `data/conversations.db` | Local SQLite DB for conversations & messages (used when `DATABASE_URL` is unset) |
 | `LLM_PROVIDER` | `openai` or `mock` | Primary provider is `openai` (Gemini/OpenAI-compatible); `mock` is for unit tests only |
 | `LLM_API_KEY` | *(placeholder)* | Private Gemini/OpenAI-compatible API key (never commit) |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name (evaluated locally with `gemini-3.5-flash-lite`) |
@@ -288,9 +289,31 @@ Never commit real `.env` or `.env.local` files or expose API keys in logs or fro
 | `OPS_CACHE_TTL_SECONDS` | `20` | TTL for short-lived ops caches (validated 15–30s) |
 | `OPS_SNAPSHOT_TTL_SECONDS` | `180` | TTL for full NDR/metrics snapshot cache (validated 30–3600s) |
 | `DEMO_MOCK_TMS` | `false` | Independent mock TMS toggle (`true` routes reads/writes to in-process `DemoMockTMSTransport` labelled `MOCK TMS`) |
+| `OPS_AUTH_ENABLED` | `false` | Enables Bearer-token auth in dev/test; **always enforced in `APP_ENV=production`** (fails closed with HTTP `503` if keys missing) |
+| `OPS_API_KEYS` | *(empty / secret)* | Comma-separated `token:operator_id:role` entries (`viewer`, `operator`, `admin`). Never commit real tokens |
+| `CUSTOMER_SESSION_SECRET` | *(empty / secret)* | HMAC-SHA256 signing secret for short-lived conversation-scoped customer chat tokens (`X-Customer-Session-Token`). Never expose to the frontend |
+| `CUSTOMER_SESSION_TTL_SECONDS` | `3600` | Lifetime of issued customer session tokens (seconds) |
+| `ENABLE_API_DOCS` | `true` (dev) / `false` (prod) | Controls `/docs`, `/redoc`, and `/openapi.json` (disabled automatically when `APP_ENV=production`) |
+| `INBOUND_RATE_LIMIT_PER_MINUTE` | `120` | Per-IP sliding-window limit across API routes (skips `/health` and `OPTIONS`) |
+| `TRUST_PROXY_HEADERS` | `false` | Set `true` only behind a trusted reverse proxy (e.g., Render) to read the rightmost `X-Forwarded-For` entry |
 
 > **Safe Video Recording Mode (Real Gemini + Mock TMS):**
 > Keep your private Gemini `LLM_API_KEY`, `LLM_PROVIDER=openai`, `LLM_BASE_URL`, and `LLM_MODEL` in `.env`, and start the backend with `$env:DEMO_MOCK_TMS="true"` so real AI turns execute safely with zero live TMS `POST` requests. Set `DEMO_MOCK_TMS=false` only when intentionally targeting live/sandbox Dellivery TMS.
+
+#### Operator Authentication & RBAC Roles
+
+- **`viewer`:** Read-only access to `/api/v1/ops/{ndrs,shipments/{awb},conversations,conversations/{id}/timeline,metrics,me}`. Cannot mutate conversations or send messages (`403 Forbidden`).
+- **`operator`:** All `viewer` permissions plus `POST /api/v1/ops/conversations/{id}/{escalate,takeover,release,reply}` and `POST /api/v1/conversations`. Operator identity for audit trails is derived strictly from the authenticated token (`operator_id` in the request body is never trusted when auth is enforced).
+- **`admin`:** Same API permissions as `operator` (reserved for administrative role separation).
+- **Public non-sensitive endpoints:** `GET /health` and `GET /api/v1/ops/demo-status`.
+- **Official challenge evaluation API (`/api/eval/*`):** Request and response contracts remain unchanged (protected by inbound rate limiting).
+
+#### Customer Session Bootstrap Security
+
+- Customer browsers **never receive or store operator credentials**.
+- Call `POST /api/v1/conversations/customer-sessions` to create a fresh conversation (server always generates a new UUID, ignoring client-supplied `conversation_id`) and receive a short-lived HMAC-SHA256 `X-Customer-Session-Token` response header scoped strictly to that conversation.
+- Subsequent `POST /api/v1/conversations/{conversation_id}/messages` requests accept either a valid `operator`/`admin` Bearer token **or** that conversation's `X-Customer-Session-Token`. Expired/tampered tokens return `401`; using a token on another conversation returns `403`.
+- Bootstrap is protected by a dedicated stricter per-IP limit (`10 req/min`).
 
 ### Frontend (`frontend/.env.local`, see `frontend/.env.example`)
 
@@ -328,13 +351,30 @@ Set-Location frontend
 npm run build
 ```
 
+### Production Deployment on Render
+
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health check path:** `/health`
+- **Recommended Render environment variables:**
+  - `APP_ENV=production`, `DEBUG=false`, `ENABLE_API_DOCS=false`
+  - `CORS_ORIGINS=https://<your-deployed-frontend-domain>`
+  - `DATABASE_URL=<Render PostgreSQL URL>` (`postgres://` URLs are normalized automatically to `postgresql://`)
+  - `OPS_AUTH_ENABLED=true`, `OPS_API_KEYS=<strong-random-tokens-in-token:operator_id:role-format>`
+  - `CUSTOMER_SESSION_SECRET=<strong-random-secret>`, `CUSTOMER_SESSION_TTL_SECONDS=3600`
+  - `INBOUND_RATE_LIMIT_PER_MINUTE=120`, `TRUST_PROXY_HEADERS=true`
+  - `LLM_PROVIDER=openai`, `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL=<your-model>`, `LLM_API_KEY=<private-key>`
+  - `TMS_BASE_URL=https://d2fx6o52qv8n2b.cloudfront.net`, `TMS_API_KEY=<private-key>`, `DEMO_MOCK_TMS=false`
+
+*(Never bake operator tokens or `CUSTOMER_SESSION_SECRET` into Vite env vars or frontend bundles. Operators paste their Bearer token into the sidebar Session Token field, stored only in `sessionStorage`.)*
+
 ### Run Backend Tests
 
 ```powershell
 .\.venv\Scripts\pytest.exe -v
 ```
 
-Latest verified suite result: **`243 passed, 1 warning`** (pre-existing `StarletteDeprecationWarning`).
+Latest verified suite result: **`275 passed, 1 warning`** (pre-existing `StarletteDeprecationWarning`).
 
 ---
 
@@ -350,10 +390,11 @@ Latest verified suite result: **`243 passed, 1 warning`** (pre-existing `Starlet
 - *(Not used as the production/live TMS shipment source.)*
 
 ### Conversations & AI Workflow (`/api/v1/conversations`)
-- `POST /api/v1/conversations` — Create a conversation for an AWB
+- `POST /api/v1/conversations/customer-sessions` — Public rate-limited (`10 req/min`) customer session bootstrap creating a fresh server-generated conversation ID and issuing `X-Customer-Session-Token`
+- `POST /api/v1/conversations` — Create a conversation for an AWB (requires `operator`/`admin` Bearer token when auth is enforced)
 - `GET /api/v1/conversations/{conversation_id}` — Fetch conversation state
 - `GET /api/v1/conversations/{conversation_id}/messages` — Fetch chronological message history
-- `POST /api/v1/conversations/{conversation_id}/messages` — Process a customer message through `NDRWorkflowService`
+- `POST /api/v1/conversations/{conversation_id}/messages` — Process a customer message through `NDRWorkflowService` (accepts `operator`/`admin` Bearer token **or** conversation-scoped `X-Customer-Session-Token`)
   - Accepts `{"text": "...", "client_message_id": "<optional opaque id>"}`
   - Returns `conversation_id`, `detected_intent`, `detected_language`, `confidence`, `agent_reply`, `conversation_status`, `workflow_stage`, and optional `action_result`
 
@@ -475,8 +516,7 @@ To run the offline evaluation harness (mocked TMS):
 ## 19. Known Limitations & Future Improvements
 
 - **Gemini free-tier quota:** Live LLM requests can return HTTP `502` (upstream `429`) when free-tier quota is exhausted. Using a paid tier or alternate OpenAI-compatible provider resolves this.
-- **No operator authentication / RBAC:** Human takeover endpoints trust the `operator_id` provided by the frontend. Production deployment requires authentication, authorization, and tenant scoping.
-- **In-memory snapshot store & TTL:** `OpsMetricsSnapshotStore` resets on backend restart. Because `OPS_CACHE_TTL_SECONDS` (`20s`) is shorter than a full ~2,003-NDR scan (~41 pages at 30 req/min), completed snapshots age quickly into `stale=True` while still serving immediately.
+- **In-memory rate limiter & snapshot store:** `InboundRateLimiter` and `OpsMetricsSnapshotStore` are in-memory per worker process (reset on restart). Multi-worker/multi-instance scaling would require shared storage such as Redis.
 - **Frontend dependencies:** `npm audit` previously reported advisories in `react-router-dom@6.28.1` / `react-router@6.x` whose only automated fix is a breaking upgrade to v7 (intentionally deferred).
 - **No payment-completion webhook:** `PREPAID_PENDING` remains pending until the TMS updates payment completion externally.
 - **Incoming `client_message_id` is opt-in:** Legacy callers omitting it remain compatible, so client-side HTTP retries without an ID are not deduplicated.

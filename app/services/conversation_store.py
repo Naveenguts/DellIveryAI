@@ -868,16 +868,35 @@ class SQLiteConversationStore:
 
 _CONVERSATION_STORE_LOCK = threading.Lock()
 _CONVERSATION_STORES: dict[Path, SQLiteConversationStore] = {}
+_PG_CONVERSATION_STORES: dict[str, Any] = {}
 
 
-def get_conversation_store(db_path: str | Path) -> SQLiteConversationStore:
+def get_conversation_store(db_path: str | Path | None = None) -> Any:
     """
-    Return a process-cached `SQLiteConversationStore` keyed by resolved `db_path`.
+    Return a process-cached conversation store.
 
-    Avoids re-running `_init_schema()` on every HTTP request while keeping separate
-    database paths (e.g., isolated test databases) strictly separate.
+    - Uses `PostgresConversationStore` when `DATABASE_URL` is configured and no
+      explicit override SQLite path is provided (or when `db_path` matches the
+      default `conversations_db_path`).
+    - Otherwise returns a cached `SQLiteConversationStore` keyed by resolved `db_path`.
     """
-    resolved = Path(db_path).resolve()
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    use_postgres = bool(settings.database_url) and (
+        db_path is None or Path(db_path).resolve() == settings.conversations_db_path.resolve()
+    )
+    if use_postgres and settings.database_url:
+        with _CONVERSATION_STORE_LOCK:
+            store = _PG_CONVERSATION_STORES.get(settings.database_url)
+            if store is None:
+                from app.services.postgres_conversation_store import PostgresConversationStore
+
+                store = PostgresConversationStore(settings.database_url)
+                _PG_CONVERSATION_STORES[settings.database_url] = store
+            return store
+
+    resolved = Path(db_path or settings.conversations_db_path).resolve()
     with _CONVERSATION_STORE_LOCK:
         store = _CONVERSATION_STORES.get(resolved)
         if store is None:
@@ -890,3 +909,4 @@ def clear_conversation_store_cache() -> None:
     """Clear cached store instances (intended for tests)."""
     with _CONVERSATION_STORE_LOCK:
         _CONVERSATION_STORES.clear()
+        _PG_CONVERSATION_STORES.clear()

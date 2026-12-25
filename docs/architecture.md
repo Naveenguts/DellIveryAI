@@ -1,6 +1,6 @@
 # Dellivery Rescue AI — System Architecture
 
-This document describes the **implemented** architecture of Dellivery Rescue AI based strictly on the current repository source code. No planned or production deployment infrastructure (such as cloud load balancers, Redis, Kubernetes, or payment webhooks) is depicted.
+This document describes the **implemented** architecture of Dellivery Rescue AI based strictly on the current repository source code. It covers dual PostgreSQL/SQLite persistence, Bearer-token RBAC, conversation-scoped customer session tokens, inbound rate limiting, and restricted CORS. Unimplemented infrastructure (such as Redis, Kubernetes, or payment webhooks) is intentionally omitted.
 
 ---
 
@@ -61,10 +61,17 @@ flowchart TB
     end
 
     subgraph DB["Persistence & Local Cache"]
-        ConvDB[("conversations.db (sqlite3, WAL, client_message_id)")]:::storage
-        OpsDB[("tms_operations.db (sqlite3, WAL, Owner-Fenced Leases)")]:::storage
+        ConvDB[("PostgreSQL (DATABASE_URL) or conversations.db (SQLite WAL)")]:::storage
+        OpsDB[("PostgreSQL (DATABASE_URL) or tms_operations.db (SQLite WAL)")]:::storage
         SnapshotCache[("OpsMetricsSnapshotStore & OpsTTLCache (In-Memory, Tenant-Hashed)")]:::storage
         LocalJSONL[("data/ndr_events.jsonl (Dev Analysis Only)")]:::storage
+    end
+
+    subgraph SEC["Security Middleware & Auth (app/core/)"]
+        CORS["CORS (Configured Origins, GET/POST/OPTIONS, Explicit Headers)"]:::safety
+        RL["InboundRateLimiter (Per-IP Sliding Window, Anti-Spoof XFF)"]:::safety
+        RBAC["Bearer-Token RBAC (viewer / operator / admin, Fail-Closed Prod)"]:::safety
+        CustTok["Customer Session Bootstrap & HMAC Scoped Token"]:::safety
     end
 
     subgraph EXT["External Integrations"]
@@ -197,7 +204,9 @@ sequenceDiagram
 | **Frontend** | `ShipmentDetailPage.jsx` | Shows sanitized live shipment state, indicators, TMS timeline, linked conversation summary, and secret-free TMS operation records. |
 | **Frontend** | `ConversationsPage.jsx` / `ConversationDetailPage.jsx` | Lists persisted threads (lightweight SQLite-only API) and renders the unified chronological timeline alongside `TakeoverPanel.jsx`. |
 | **Frontend** | `opsClient.js` | Centralized Fetch wrapper; adds `Content-Type: application/json` only when a request body is present so `GET` requests avoid unnecessary CORS preflights. |
-| **Backend** | `app/routers/*` | Thin HTTP layer for `/health`, `/api/v1/dev/ndrs`, `/api/v1/conversations`, `/api/eval`, and `/api/v1/ops`. |
+| **Backend** | `app/core/auth.py` & `app/core/rate_limit.py` | Constant-time Bearer-token RBAC (`viewer`/`operator`/`admin`), fail-closed production enforcement (`503` without `OPS_API_KEYS`), HMAC-SHA256 conversation-scoped `X-Customer-Session-Token` issuance/verification, and per-IP sliding-window rate limiting (`TRUST_PROXY_HEADERS=true` reads rightmost `X-Forwarded-For`). |
+| **Backend** | `app/core/database.py` & PostgreSQL stores | Lazy `psycopg_pool.ConnectionPool` (`postgres://` normalized to `postgresql://`, `SET search_path` committed in configure hook), `PostgresConversationStore` and `PostgresIdempotencyStore` using `SELECT ... FOR UPDATE`, automatically selected when `DATABASE_URL` is configured (SQLite preserved when unset). |
+| **Backend** | `app/routers/*` | Thin HTTP layer for `/health`, `/api/v1/dev/ndrs`, `/api/v1/conversations` (including `/customer-sessions` bootstrap, `10 req/min`), `/api/eval`, and `/api/v1/ops` (including `/me` and `/demo-status`). |
 | **Backend** | `NDRWorkflowService` | Deterministic Python state machine for all 5 NDR reasons, explicit confirmation, `STOP` opt-out, takeover pause, pre-LLM persistence, and heartbeat-renewed AI turn locking. |
 | **Backend** | `ConversationService` & `SQLiteConversationStore` | Input validation, WAL SQLite persistence, legacy schema migrations, `client_message_id` uniqueness & payload-mismatch check, and owner-fenced processing leases. |
 | **Backend** | `OpsService` & `OpsControlService` | Live KPI calculation (`PREPAID_PENDING` excluded from rescues), single-flight background snapshot refresh, timeline merging, and human escalation/takeover/reply/release. |
@@ -221,26 +230,33 @@ sequenceDiagram
    - `BEGIN IMMEDIATE`, owner-fenced updates (`WHERE operation_id = ? AND owner_id = ?`), and an operation deadline (`45s`) strictly shorter than the SQLite lease (`90s`) prevent duplicate concurrent executions across processes.
    - Uncertain outcomes (`timeout`, `429`, `5xx`, connection drop, invalid JSON) remain `pending` (`executing_uncertain`) rather than assuming failure.
 
-4. **Human Takeover**
-   - Takeover uses `human_takeover=true` in `structured_outcome` under atomic `BEGIN IMMEDIATE` mutations.
+4. **Human Takeover & Operator RBAC**
+   - Takeover uses `human_takeover=true` in `structured_outcome` under atomic row-locked mutations (`SELECT ... FOR UPDATE` in PostgreSQL, `BEGIN IMMEDIATE` in SQLite).
    - While active, AI replies, LLM calls, and automatic TMS writes are paused; customer messages continue saving so operators see them; `STOP` opt-out remains active; releasing clears takeover without executing any pending writes.
-   - *(Note: Operator authentication/RBAC is not yet implemented; `operator_id` is supplied by the UI for audit tagging.)*
+   - All `/api/v1/ops/*` reads require `viewer`+ and all mutations require `operator`+. When auth is enforced (always in `APP_ENV=production`), `operator_id` is derived strictly from the authenticated token rather than the request body.
 
-5. **PII Protection**
+5. **Customer Session Bootstrap & Token Isolation**
+   - Customer browsers call `POST /api/v1/conversations/customer-sessions` (`10 req/min` per IP), which always creates a server-generated UUID and returns a short-lived HMAC-SHA256 `X-Customer-Session-Token` scoped to that conversation ID.
+   - `POST /api/v1/conversations/{id}/messages` verifies either that scoped token (403 on cross-conversation reuse, 401 if expired/tampered) or an `operator`/`admin` Bearer token. Customer browsers never receive operator credentials or `CUSTOMER_SESSION_SECRET`.
+
+6. **Inbound Rate Limiting & CORS**
+   - `app/main.py` enforces restricted CORS (`GET`, `POST`, `OPTIONS`; headers `Authorization`, `Content-Type`, `X-Request-ID`, `X-Customer-Session-Token`; exposed `X-Request-ID`, `X-Customer-Session-Token`) and disables `/docs`, `/redoc`, and `/openapi.json` automatically in `APP_ENV=production`.
+   - `InboundRateLimiter` ignores `X-Forwarded-For` by default and uses only the rightmost proxy-appended entry when `TRUST_PROXY_HEADERS=true`.
+
+7. **PII Protection**
    - Phone numbers and emails are masked before leaving the backend for the LLM; unnecessary AWB, name, phone, and stored address fields are omitted from prompts.
    - Ops API responses and logs strip raw phone numbers, names, street addresses, API keys, and raw idempotency keys.
    - Phone-number-like `client_message_id` values are rejected with HTTP `422`.
 
-6. **Background Metrics & NDR Snapshot Refresh**
+8. **Background Metrics & NDR Snapshot Refresh**
    - The live TMS sandbox contains ~2,003 NDR records (~41 pages at `per_page=50`) behind a `30 req/min` rate limit.
-   - Both `GET /api/v1/ops/metrics` and `GET /api/v1/ops/ndrs` share one tenant-isolated `OpsMetricsSnapshotStore` with single-flight background refreshes. Cold calls return immediately (`metrics_available=false` / `data_available=false`, `refreshing=true`), and warm/stale snapshots serve immediately in tens of milliseconds without blocking or exposing fake zeros.
-   - `GET /api/v1/ops/conversations` uses a separate lightweight SQLite-only dependency (`get_ops_conversations_service`) so local reads never initialize `DelliveryTMSClient` or TLS certificates.
+   - Both `GET /api/v1/ops/metrics` and `GET /api/v1/ops/ndrs` share one tenant-isolated `OpsMetricsSnapshotStore` (`OPS_SNAPSHOT_TTL_SECONDS=180s`) with single-flight background refreshes. Cold calls return immediately (`metrics_available=false` / `data_available=false`, `refreshing=true`), and warm/stale snapshots serve immediately in tens of milliseconds without blocking or exposing fake zeros.
+   - `GET /api/v1/ops/conversations` uses a separate lightweight DB-only dependency (`get_ops_conversations_service`) so local reads never initialize `DelliveryTMSClient` or TLS certificates.
 
 ---
 
 ## 5. Details Not Verified / Not Present in Repository
 
-- **No production deployment infrastructure:** Containerization, cloud hosting, reverse proxies, CI/CD pipelines, external message brokers, and managed databases do not exist in this repository and are intentionally omitted.
-- **No operator auth/SSO layer:** Authentication/authorization for `/api/v1/ops/*` write actions is not implemented.
 - **No payment-completion webhook:** `PREPAID_PENDING` transitions to `PREPAID` externally in the TMS; no callback endpoint exists in this repo.
+- **Per-worker in-memory rate limiter & snapshot cache:** If scaled across multiple Uvicorn workers or containers, counters and metric snapshots are local to each worker (no Redis configured).
 - **No automated browser E2E runner:** Playwright/Vitest are not installed; frontend architecture was verified from source code, `vite build`, and live API probes.

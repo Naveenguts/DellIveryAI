@@ -7,8 +7,18 @@ Routes (mounted under `/api/v1`):
 - GET  /api/v1/conversations/{conversation_id}/messages
 """
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.core.auth import (
+    AuthenticatedOperator,
+    is_auth_enforced,
+    issue_customer_token,
+    require_conversation_access,
+    require_customer_or_operator,
+)
+from app.core.config import get_settings
+from app.core.exceptions import AppError
+from app.core.rate_limit import InboundRateLimiter, resolve_client_ip
 from app.models.agent import ActionResult, SendMessageRequest, SendMessageResponse
 from app.models.conversation import (
     Conversation,
@@ -25,6 +35,61 @@ from app.services.ndr_workflow import (
 )
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
+_customer_bootstrap_limiter = InboundRateLimiter(max_requests=10, window_seconds=60.0)
+
+
+@router.post(
+    "/customer-sessions",
+    response_model=Conversation,
+    status_code=status.HTTP_201_CREATED,
+    summary="Bootstrap a customer chat session with a short-lived conversation-scoped token",
+)
+def bootstrap_customer_session(
+    payload: CreateConversationRequest,
+    request: Request,
+    response: Response,
+    service: ConversationService = Depends(get_conversation_service),
+) -> Conversation:
+    """
+    Create a fresh customer conversation and return a short-lived HMAC-signed
+    `X-Customer-Session-Token` scoped strictly to that conversation.
+
+    - Does NOT require or return an operator token.
+    - Always ignores client-supplied `conversation_id` to prevent hijacking/collision.
+    - Fails closed in production if `CUSTOMER_SESSION_SECRET` is missing.
+    - Protected by a stricter per-IP inbound rate limit (10 req/min).
+    """
+    cfg = get_settings()
+    client_ip = resolve_client_ip(request, trust_proxy_headers=cfg.trust_proxy_headers)
+    allowed, retry_after = _customer_bootstrap_limiter.check(client_ip)
+    if not allowed:
+        response.headers["Retry-After"] = str(retry_after)
+        raise AppError(
+            message="Too many customer session requests. Please try again shortly.",
+            error_code="RATE_LIMITED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details={"retry_after": retry_after},
+        )
+
+    if is_auth_enforced() and not (cfg.customer_session_secret or "").strip():
+        raise AppError(
+            message="Customer session authentication is not configured on the server.",
+            error_code="CUSTOMER_AUTH_NOT_CONFIGURED",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    created = service.create_conversation(
+        conversation_id=None,  # Always generate a fresh server-side UUID.
+        awb=payload.awb,
+        ndr_reason=payload.ndr_reason,
+        customer_language=payload.customer_language,
+        current_step=payload.current_step,
+        structured_outcome=payload.structured_outcome,
+    )
+    cust_token = issue_customer_token(created.conversation_id)
+    if cust_token:
+        response.headers["X-Customer-Session-Token"] = cust_token
+    return created
 
 
 @router.post(
@@ -35,10 +100,12 @@ router = APIRouter(prefix="/conversations", tags=["Conversations"])
 )
 def create_conversation(
     payload: CreateConversationRequest,
+    response: Response,
+    _principal: AuthenticatedOperator = Depends(require_conversation_access),
     service: ConversationService = Depends(get_conversation_service),
 ) -> Conversation:
     """Create and persist a new active NDR conversation record."""
-    return service.create_conversation(
+    created = service.create_conversation(
         conversation_id=payload.conversation_id,
         awb=payload.awb,
         ndr_reason=payload.ndr_reason,
@@ -46,6 +113,10 @@ def create_conversation(
         current_step=payload.current_step,
         structured_outcome=payload.structured_outcome,
     )
+    cust_token = issue_customer_token(created.conversation_id)
+    if cust_token:
+        response.headers["X-Customer-Session-Token"] = cust_token
+    return created
 
 
 @router.get(
@@ -88,6 +159,7 @@ def get_conversation_messages(
 async def send_customer_message(
     conversation_id: str,
     payload: SendMessageRequest,
+    _principal: AuthenticatedOperator = Depends(require_customer_or_operator),
     workflow_service: NDRWorkflowService = Depends(get_ndr_workflow_service),
 ) -> SendMessageResponse:
     """

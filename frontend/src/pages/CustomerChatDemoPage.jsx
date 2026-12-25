@@ -65,6 +65,7 @@ export function CustomerChatDemoPage() {
   const [pendingDate] = useState(() => getNextValidDeliveryDate());
   const [pendingSlot, setPendingSlot] = useState(null);
   const [liveConvId, setLiveConvId] = useState(null);
+  const [liveCustomerToken, setLiveCustomerToken] = useState('');
   const [lastFailedMsg, setLastFailedMsg] = useState(null);
   const [errorBanner, setErrorBanner] = useState(null);
   const [demoStatus, setDemoStatus] = useState({
@@ -111,6 +112,7 @@ export function CustomerChatDemoPage() {
     setStatusLabel('active');
     setPendingSlot(null);
     setLiveConvId(null);
+    setLiveCustomerToken('');
     setLastFailedMsg(null);
     setErrorBanner(null);
   }
@@ -212,19 +214,26 @@ export function CustomerChatDemoPage() {
     const clientMessageId = retryClientMessageId || makeUuid();
     try {
       let convId = liveConvId;
+      let customerToken = liveCustomerToken;
       if (!convId) {
-        const created = await opsApi.createConversation({
+        const { conversation, customerToken: issued } = await opsApi.bootstrapCustomerSession({
           awb: 'DLVDEMO001',
           ndr_reason: 'CUSTOMER_NOT_REACHABLE',
           customer_language: 'en',
         });
-        convId = created.conversation_id;
+        convId = conversation.conversation_id;
+        customerToken = issued || '';
         setLiveConvId(convId);
+        setLiveCustomerToken(customerToken);
       }
-      const res = await opsApi.sendCustomerMessage(convId, {
-        text,
-        client_message_id: clientMessageId,
-      });
+      const res = await opsApi.sendCustomerMessage(
+        convId,
+        {
+          text,
+          client_message_id: clientMessageId,
+        },
+        customerToken,
+      );
       setLastFailedMsg(null);
       setStage(res.workflow_stage || 'collecting');
       setStatusLabel(res.conversation_status || 'active');

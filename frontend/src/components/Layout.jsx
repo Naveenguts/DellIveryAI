@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   UserCircle2,
 } from 'lucide-react';
-import { opsApi } from '../api/opsClient.js';
+import { ApiError, getOperatorToken, opsApi, setOperatorToken } from '../api/opsClient.js';
 
 const OperatorContext = createContext({
   operatorId: 'ops-1',
@@ -77,10 +77,54 @@ export function Layout({ children }) {
     };
   }, []);
 
+  const [operatorRole, setOperatorRole] = useState(null);
+  const [authEnforced, setAuthEnforced] = useState(false);
+  const [tokenInput, setTokenInput] = useState('');
+  const [hasToken, setHasToken] = useState(() => Boolean(getOperatorToken()));
+  const [authStatusMsg, setAuthStatusMsg] = useState(null);
+
+  async function refreshIdentity() {
+    try {
+      const me = await opsApi.getMe();
+      setOperatorRole(me.role || null);
+      setAuthEnforced(Boolean(me.auth_enforced));
+      if (me.auth_enforced && me.operator_id) {
+        setOperatorId(me.operator_id);
+      }
+      setAuthStatusMsg(null);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setOperatorRole(null);
+        setAuthEnforced(true);
+        setAuthStatusMsg('Sign in with a valid operator token.');
+      }
+    }
+  }
+
+  useEffect(() => {
+    void refreshIdentity();
+  }, [hasToken]);
+
+  function handleSaveToken() {
+    const cleaned = tokenInput.trim();
+    if (!cleaned) return;
+    setOperatorToken(cleaned);
+    setTokenInput('');
+    setHasToken(true);
+  }
+
+  function handleLogout() {
+    setOperatorToken('');
+    setTokenInput('');
+    setHasToken(false);
+    setOperatorRole(null);
+    setAuthStatusMsg('Signed out.');
+  }
+
   const breadcrumb = getBreadcrumb(location.pathname);
 
   return (
-    <OperatorContext.Provider value={{ operatorId, setOperatorId }}>
+    <OperatorContext.Provider value={{ operatorId, setOperatorId, operatorRole, authEnforced }}>
       <div className="min-h-screen bg-[#f4f6f5] text-slate-900 lg:flex">
         {/* Enterprise light sidebar */}
         <aside className="flex w-full shrink-0 flex-col border-b border-slate-200/80 bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:border-b-0 lg:border-r">
@@ -162,10 +206,50 @@ export function Layout({ children }) {
                 type="text"
                 value={operatorId}
                 onChange={(e) => setOperatorId(e.target.value)}
+                disabled={authEnforced}
                 placeholder="e.g. ops-1"
                 maxLength={64}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-slate-800 placeholder-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-slate-800 placeholder-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15 disabled:bg-slate-100 disabled:text-slate-500"
               />
+              <div className="mt-2.5 border-t border-slate-200/70 pt-2.5">
+                <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                  <span className="font-semibold text-slate-500">Session Token</span>
+                  {operatorRole && (
+                    <span className="rounded bg-teal-50 px-1.5 py-0.5 font-semibold uppercase text-teal-800">
+                      {operatorRole}
+                    </span>
+                  )}
+                </div>
+                {hasToken ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Sign Out
+                  </button>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="password"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="Bearer token"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-800 placeholder-slate-400 focus:border-teal-600 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveToken}
+                      className="rounded-lg bg-teal-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-teal-800"
+                    >
+                      Use
+                    </button>
+                  </div>
+                )}
+                {authStatusMsg && (
+                  <p className="mt-1 text-[10px] text-amber-700">{authStatusMsg}</p>
+                )}
+              </div>
             </div>
           </div>
         </aside>

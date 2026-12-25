@@ -608,9 +608,20 @@ class SQLiteIdempotencyStore:
 
 
 @lru_cache(maxsize=1)
-def get_idempotency_store() -> SQLiteIdempotencyStore:
-    """Return a cached SQLite idempotency store using configured DB path & lease duration."""
+def get_idempotency_store() -> Any:
+    """
+    Return a cached idempotency store:
+    - `PostgresIdempotencyStore` when `DATABASE_URL` is configured.
+    - `SQLiteIdempotencyStore` for local development and tests.
+    """
     settings = get_settings()
+    if settings.database_url:
+        from app.integrations.postgres_idempotency_store import PostgresIdempotencyStore
+
+        return PostgresIdempotencyStore(
+            settings.database_url,
+            lease_seconds=settings.tms_operation_lease_seconds,
+        )
     return SQLiteIdempotencyStore(
         settings.idempotency_db_path,
         lease_seconds=settings.tms_operation_lease_seconds,
