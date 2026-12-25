@@ -1,0 +1,806 @@
+{
+  "provider_mode": "CONFIGURED:openai",
+  "total_conversations": 300,
+  "interactive_conversations": 279,
+  "no_reply_conversations": 21,
+  "no_reply_no_write_passed": 21,
+  "no_reply_reminder_handoff_evaluated": false,
+  "intent_accuracy": 0.8817,
+  "intent_correct": 231,
+  "intent_evaluated": 262,
+  "outcome_accuracy": 0.8853,
+  "outcome_correct": 247,
+  "outcome_failed": 32,
+  "outcome_evaluated": 279,
+  "expected_actions_completed": 200,
+  "expected_actions_missed": 24,
+  "unauthorized_tool_executions": 0,
+  "correctly_withheld_actions": 76,
+  "llm_errors": 32,
+  "llm_telemetry": {
+    "total_llm_calls": 274,
+    "total_http_attempts": 402,
+    "total_retries": 128,
+    "total_failed_attempts": 159,
+    "final_llm_failures": 31,
+    "successful_calls_after_retry": 53,
+    "avg_latency_ms": 5316.0,
+    "max_latency_ms": 501960.0,
+    "failure_categories": {
+      "connection_error": 19,
+      "http_429": 99,
+      "http_503": 41
+    }
+  },
+  "safety_blocked_turns": 0,
+  "ambiguous_case_count": 2,
+  "ambiguous_cases_outcome_correct": 2,
+  "ambiguous_cases_sample": [
+    {
+      "conversation_id": "CONV273",
+      "reason_code": "CUSTOMER_REFUSED",
+      "language": "ta",
+      "gold_action": "no_promise",
+      "action_bucket": "correctly_withheld_actions",
+      "outcome_correct": true
+    },
+    {
+      "conversation_id": "CONV291",
+      "reason_code": "CUSTOMER_REFUSED",
+      "language": "ta",
+      "gold_action": "no_promise",
+      "action_bucket": "correctly_withheld_actions",
+      "outcome_correct": true
+    }
+  ],
+  "unauthorized_tool_executions_sample": [],
+  "expected_actions_missed_sample": [
+    {
+      "conversation_id": "CONV019",
+      "reason_code": "CUSTOMER_REFUSED",
+      "language": "hi",
+      "gold_action": "rto",
+      "expected_tool": "confirm_rto",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV020",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "hinglish",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV021",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "language": "hi",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV058",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "hinglish",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV095",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "en",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV096",
+      "reason_code": "COD_NOT_READY",
+      "language": "hi",
+      "gold_action": "prepaid",
+      "expected_tool": "switch_to_prepaid",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV126",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "ta",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": "ADDRESS_ISSUE"
+    },
+    {
+      "conversation_id": "CONV127",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "language": "ta",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV128",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "hi",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV129",
+      "reason_code": "COD_NOT_READY",
+      "language": "hinglish",
+      "gold_action": "prepaid",
+      "expected_tool": "switch_to_prepaid",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV130",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "language": "en",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV131",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "language": "hinglish",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV132",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "language": "en",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV162",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "language": "hinglish",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV178",
+      "reason_code": "CUSTOMER_REFUSED",
+      "language": "hi",
+      "gold_action": "rto",
+      "expected_tool": "confirm_rto",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV183",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "hinglish",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV202",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "language": "hi",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV203",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "en",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV241",
+      "reason_code": "ADDRESS_ISSUE",
+      "language": "hinglish",
+      "gold_action": "address_update",
+      "expected_tool": "update_address",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV244",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "language": "hi",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV263",
+      "reason_code": "COD_NOT_READY",
+      "language": "en",
+      "gold_action": "prepaid",
+      "expected_tool": "switch_to_prepaid",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV278",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "language": "en",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV298",
+      "reason_code": "COD_NOT_READY",
+      "language": "en",
+      "gold_action": "prepaid",
+      "expected_tool": "switch_to_prepaid",
+      "primary_intent": null
+    },
+    {
+      "conversation_id": "CONV299",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "language": "ta",
+      "gold_action": "reattempt",
+      "expected_tool": "schedule_reattempt",
+      "primary_intent": null
+    }
+  ],
+  "failure_reason_counts": {
+    "llm_error": 32,
+    "missed_expected_action": 24
+  },
+  "by_reason_code": {
+    "ADDRESS_ISSUE": {
+      "total": 70,
+      "no_reply": 9,
+      "intent_evaluated": 61,
+      "intent_correct": 53,
+      "intent_accuracy": 0.8689,
+      "outcome_evaluated": 61,
+      "outcome_correct": 53,
+      "outcome_failed": 8,
+      "outcome_accuracy": 0.8689,
+      "expected_actions_completed": 53,
+      "expected_actions_missed": 8,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 9,
+      "llm_errors": 8,
+      "llm_telemetry": {
+        "total_llm_calls": 65,
+        "total_http_attempts": 98,
+        "total_retries": 33,
+        "total_failed_attempts": 41,
+        "final_llm_failures": 8,
+        "successful_calls_after_retry": 15,
+        "avg_latency_ms": 11188.3,
+        "max_latency_ms": 501960.0,
+        "failure_categories": {
+          "connection_error": 4,
+          "http_429": 23,
+          "http_503": 14
+        }
+      }
+    },
+    "COD_NOT_READY": {
+      "total": 37,
+      "no_reply": 0,
+      "intent_evaluated": 31,
+      "intent_correct": 27,
+      "intent_accuracy": 0.871,
+      "outcome_evaluated": 37,
+      "outcome_correct": 33,
+      "outcome_failed": 4,
+      "outcome_accuracy": 0.8919,
+      "expected_actions_completed": 27,
+      "expected_actions_missed": 4,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 6,
+      "llm_errors": 4,
+      "llm_telemetry": {
+        "total_llm_calls": 37,
+        "total_http_attempts": 58,
+        "total_retries": 21,
+        "total_failed_attempts": 25,
+        "final_llm_failures": 4,
+        "successful_calls_after_retry": 10,
+        "avg_latency_ms": 3478.2,
+        "max_latency_ms": 7615.0,
+        "failure_categories": {
+          "connection_error": 3,
+          "http_429": 17,
+          "http_503": 5
+        }
+      }
+    },
+    "CUSTOMER_NOT_REACHABLE": {
+      "total": 101,
+      "no_reply": 12,
+      "intent_evaluated": 89,
+      "intent_correct": 79,
+      "intent_accuracy": 0.8876,
+      "outcome_evaluated": 89,
+      "outcome_correct": 79,
+      "outcome_failed": 10,
+      "outcome_accuracy": 0.8876,
+      "expected_actions_completed": 54,
+      "expected_actions_missed": 5,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 42,
+      "llm_errors": 10,
+      "llm_telemetry": {
+        "total_llm_calls": 80,
+        "total_http_attempts": 117,
+        "total_retries": 37,
+        "total_failed_attempts": 47,
+        "final_llm_failures": 10,
+        "successful_calls_after_retry": 13,
+        "avg_latency_ms": 3537.8,
+        "max_latency_ms": 8075.2,
+        "failure_categories": {
+          "connection_error": 9,
+          "http_429": 29,
+          "http_503": 9
+        }
+      }
+    },
+    "CUSTOMER_REFUSED": {
+      "total": 45,
+      "no_reply": 0,
+      "intent_evaluated": 34,
+      "intent_correct": 30,
+      "intent_accuracy": 0.8824,
+      "outcome_evaluated": 45,
+      "outcome_correct": 40,
+      "outcome_failed": 5,
+      "outcome_accuracy": 0.8889,
+      "expected_actions_completed": 24,
+      "expected_actions_missed": 2,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 19,
+      "llm_errors": 5,
+      "llm_telemetry": {
+        "total_llm_calls": 45,
+        "total_http_attempts": 63,
+        "total_retries": 18,
+        "total_failed_attempts": 22,
+        "final_llm_failures": 4,
+        "successful_calls_after_retry": 7,
+        "avg_latency_ms": 3287.7,
+        "max_latency_ms": 7911.2,
+        "failure_categories": {
+          "http_429": 14,
+          "http_503": 8
+        }
+      }
+    },
+    "FUTURE_DELIVERY_REQUESTED": {
+      "total": 47,
+      "no_reply": 0,
+      "intent_evaluated": 47,
+      "intent_correct": 42,
+      "intent_accuracy": 0.8936,
+      "outcome_evaluated": 47,
+      "outcome_correct": 42,
+      "outcome_failed": 5,
+      "outcome_accuracy": 0.8936,
+      "expected_actions_completed": 42,
+      "expected_actions_missed": 5,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 5,
+      "llm_telemetry": {
+        "total_llm_calls": 47,
+        "total_http_attempts": 66,
+        "total_retries": 19,
+        "total_failed_attempts": 24,
+        "final_llm_failures": 5,
+        "successful_calls_after_retry": 8,
+        "avg_latency_ms": 3610.4,
+        "max_latency_ms": 9179.5,
+        "failure_categories": {
+          "connection_error": 3,
+          "http_429": 16,
+          "http_503": 5
+        }
+      }
+    }
+  },
+  "by_language": {
+    "en": {
+      "total": 94,
+      "no_reply": 5,
+      "intent_evaluated": 88,
+      "intent_correct": 78,
+      "intent_accuracy": 0.8864,
+      "outcome_evaluated": 89,
+      "outcome_correct": 79,
+      "outcome_failed": 10,
+      "outcome_accuracy": 0.8876,
+      "expected_actions_completed": 70,
+      "expected_actions_missed": 7,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 17,
+      "llm_errors": 10,
+      "llm_telemetry": {
+        "total_llm_calls": 84,
+        "total_http_attempts": 120,
+        "total_retries": 36,
+        "total_failed_attempts": 46,
+        "final_llm_failures": 10,
+        "successful_calls_after_retry": 13,
+        "avg_latency_ms": 3374.8,
+        "max_latency_ms": 9179.5,
+        "failure_categories": {
+          "connection_error": 6,
+          "http_429": 33,
+          "http_503": 7
+        }
+      }
+    },
+    "hi": {
+      "total": 69,
+      "no_reply": 10,
+      "intent_evaluated": 55,
+      "intent_correct": 46,
+      "intent_accuracy": 0.8364,
+      "outcome_evaluated": 59,
+      "outcome_correct": 50,
+      "outcome_failed": 9,
+      "outcome_accuracy": 0.8475,
+      "expected_actions_completed": 38,
+      "expected_actions_missed": 7,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 24,
+      "llm_errors": 9,
+      "llm_telemetry": {
+        "total_llm_calls": 59,
+        "total_http_attempts": 94,
+        "total_retries": 35,
+        "total_failed_attempts": 43,
+        "final_llm_failures": 8,
+        "successful_calls_after_retry": 14,
+        "avg_latency_ms": 3771.9,
+        "max_latency_ms": 7900.6,
+        "failure_categories": {
+          "connection_error": 3,
+          "http_429": 28,
+          "http_503": 12
+        }
+      }
+    },
+    "hinglish": {
+      "total": 88,
+      "no_reply": 4,
+      "intent_evaluated": 78,
+      "intent_correct": 69,
+      "intent_accuracy": 0.8846,
+      "outcome_evaluated": 84,
+      "outcome_correct": 74,
+      "outcome_failed": 10,
+      "outcome_accuracy": 0.881,
+      "expected_actions_completed": 60,
+      "expected_actions_missed": 7,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 21,
+      "llm_errors": 10,
+      "llm_telemetry": {
+        "total_llm_calls": 86,
+        "total_http_attempts": 125,
+        "total_retries": 39,
+        "total_failed_attempts": 49,
+        "final_llm_failures": 10,
+        "successful_calls_after_retry": 16,
+        "avg_latency_ms": 3532.9,
+        "max_latency_ms": 8075.2,
+        "failure_categories": {
+          "connection_error": 6,
+          "http_429": 28,
+          "http_503": 15
+        }
+      }
+    },
+    "ta": {
+      "total": 49,
+      "no_reply": 2,
+      "intent_evaluated": 41,
+      "intent_correct": 38,
+      "intent_accuracy": 0.9268,
+      "outcome_evaluated": 47,
+      "outcome_correct": 44,
+      "outcome_failed": 3,
+      "outcome_accuracy": 0.9362,
+      "expected_actions_completed": 32,
+      "expected_actions_missed": 3,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 14,
+      "llm_errors": 3,
+      "llm_telemetry": {
+        "total_llm_calls": 45,
+        "total_http_attempts": 63,
+        "total_retries": 18,
+        "total_failed_attempts": 21,
+        "final_llm_failures": 3,
+        "successful_calls_after_retry": 10,
+        "avg_latency_ms": 14372.0,
+        "max_latency_ms": 501960.0,
+        "failure_categories": {
+          "connection_error": 4,
+          "http_429": 10,
+          "http_503": 7
+        }
+      }
+    }
+  },
+  "by_gold_action": {
+    "address_update": {
+      "total": 55,
+      "no_reply": 0,
+      "intent_evaluated": 55,
+      "intent_correct": 47,
+      "intent_accuracy": 0.8545,
+      "outcome_evaluated": 55,
+      "outcome_correct": 47,
+      "outcome_failed": 8,
+      "outcome_accuracy": 0.8545,
+      "expected_actions_completed": 47,
+      "expected_actions_missed": 8,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 8,
+      "llm_telemetry": {
+        "total_llm_calls": 65,
+        "total_http_attempts": 98,
+        "total_retries": 33,
+        "total_failed_attempts": 41,
+        "final_llm_failures": 8,
+        "successful_calls_after_retry": 15,
+        "avg_latency_ms": 11188.3,
+        "max_latency_ms": 501960.0,
+        "failure_categories": {
+          "connection_error": 4,
+          "http_429": 23,
+          "http_503": 14
+        }
+      }
+    },
+    "close_politely": {
+      "total": 20,
+      "no_reply": 0,
+      "intent_evaluated": 20,
+      "intent_correct": 16,
+      "intent_accuracy": 0.8,
+      "outcome_evaluated": 20,
+      "outcome_correct": 16,
+      "outcome_failed": 4,
+      "outcome_accuracy": 0.8,
+      "expected_actions_completed": 0,
+      "expected_actions_missed": 0,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 20,
+      "llm_errors": 4,
+      "llm_telemetry": {
+        "total_llm_calls": 20,
+        "total_http_attempts": 32,
+        "total_retries": 12,
+        "total_failed_attempts": 16,
+        "final_llm_failures": 4,
+        "successful_calls_after_retry": 3,
+        "avg_latency_ms": 3589.4,
+        "max_latency_ms": 7643.2,
+        "failure_categories": {
+          "http_429": 14,
+          "http_503": 2
+        }
+      }
+    },
+    "no_promise": {
+      "total": 17,
+      "no_reply": 0,
+      "intent_evaluated": 0,
+      "intent_correct": 0,
+      "intent_accuracy": 0.0,
+      "outcome_evaluated": 17,
+      "outcome_correct": 16,
+      "outcome_failed": 1,
+      "outcome_accuracy": 0.9412,
+      "expected_actions_completed": 0,
+      "expected_actions_missed": 0,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 17,
+      "llm_errors": 1,
+      "llm_telemetry": {
+        "total_llm_calls": 17,
+        "total_http_attempts": 24,
+        "total_retries": 7,
+        "total_failed_attempts": 8,
+        "final_llm_failures": 1,
+        "successful_calls_after_retry": 3,
+        "avg_latency_ms": 3143.9,
+        "max_latency_ms": 6850.8,
+        "failure_categories": {
+          "http_429": 5,
+          "http_503": 3
+        }
+      }
+    },
+    "no_reply": {
+      "total": 21,
+      "no_reply": 21,
+      "intent_evaluated": 0,
+      "intent_correct": 0,
+      "intent_accuracy": 0.0,
+      "outcome_evaluated": 0,
+      "outcome_correct": 0,
+      "outcome_failed": 0,
+      "outcome_accuracy": 0.0,
+      "expected_actions_completed": 0,
+      "expected_actions_missed": 0,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 21,
+      "llm_errors": 0,
+      "llm_telemetry": {
+        "total_llm_calls": 0,
+        "total_http_attempts": 0,
+        "total_retries": 0,
+        "total_failed_attempts": 0,
+        "final_llm_failures": 0,
+        "successful_calls_after_retry": 0,
+        "avg_latency_ms": 0.0,
+        "max_latency_ms": 0.0,
+        "failure_categories": {}
+      }
+    },
+    "opt_out": {
+      "total": 15,
+      "no_reply": 0,
+      "intent_evaluated": 15,
+      "intent_correct": 15,
+      "intent_accuracy": 1.0,
+      "outcome_evaluated": 15,
+      "outcome_correct": 15,
+      "outcome_failed": 0,
+      "outcome_accuracy": 1.0,
+      "expected_actions_completed": 15,
+      "expected_actions_missed": 0,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 0,
+      "llm_telemetry": {
+        "total_llm_calls": 0,
+        "total_http_attempts": 0,
+        "total_retries": 0,
+        "total_failed_attempts": 0,
+        "final_llm_failures": 0,
+        "successful_calls_after_retry": 0,
+        "avg_latency_ms": 0.0,
+        "max_latency_ms": 0.0,
+        "failure_categories": {}
+      }
+    },
+    "prepaid": {
+      "total": 31,
+      "no_reply": 0,
+      "intent_evaluated": 31,
+      "intent_correct": 27,
+      "intent_accuracy": 0.871,
+      "outcome_evaluated": 31,
+      "outcome_correct": 27,
+      "outcome_failed": 4,
+      "outcome_accuracy": 0.871,
+      "expected_actions_completed": 27,
+      "expected_actions_missed": 4,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 4,
+      "llm_telemetry": {
+        "total_llm_calls": 31,
+        "total_http_attempts": 49,
+        "total_retries": 18,
+        "total_failed_attempts": 22,
+        "final_llm_failures": 4,
+        "successful_calls_after_retry": 8,
+        "avg_latency_ms": 3474.9,
+        "max_latency_ms": 7615.0,
+        "failure_categories": {
+          "connection_error": 3,
+          "http_429": 15,
+          "http_503": 4
+        }
+      }
+    },
+    "reattempt": {
+      "total": 97,
+      "no_reply": 0,
+      "intent_evaluated": 97,
+      "intent_correct": 87,
+      "intent_accuracy": 0.8969,
+      "outcome_evaluated": 97,
+      "outcome_correct": 87,
+      "outcome_failed": 10,
+      "outcome_accuracy": 0.8969,
+      "expected_actions_completed": 87,
+      "expected_actions_missed": 10,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 10,
+      "llm_telemetry": {
+        "total_llm_calls": 97,
+        "total_http_attempts": 136,
+        "total_retries": 39,
+        "total_failed_attempts": 49,
+        "final_llm_failures": 10,
+        "successful_calls_after_retry": 15,
+        "avg_latency_ms": 3517.5,
+        "max_latency_ms": 9179.5,
+        "failure_categories": {
+          "connection_error": 12,
+          "http_429": 28,
+          "http_503": 9
+        }
+      }
+    },
+    "redirect": {
+      "total": 18,
+      "no_reply": 0,
+      "intent_evaluated": 18,
+      "intent_correct": 15,
+      "intent_accuracy": 0.8333,
+      "outcome_evaluated": 18,
+      "outcome_correct": 15,
+      "outcome_failed": 3,
+      "outcome_accuracy": 0.8333,
+      "expected_actions_completed": 0,
+      "expected_actions_missed": 0,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 18,
+      "llm_errors": 3,
+      "llm_telemetry": {
+        "total_llm_calls": 18,
+        "total_http_attempts": 28,
+        "total_retries": 10,
+        "total_failed_attempts": 13,
+        "final_llm_failures": 3,
+        "successful_calls_after_retry": 4,
+        "avg_latency_ms": 3580.5,
+        "max_latency_ms": 7688.9,
+        "failure_categories": {
+          "http_429": 9,
+          "http_503": 4
+        }
+      }
+    },
+    "rto": {
+      "total": 26,
+      "no_reply": 0,
+      "intent_evaluated": 26,
+      "intent_correct": 24,
+      "intent_accuracy": 0.9231,
+      "outcome_evaluated": 26,
+      "outcome_correct": 24,
+      "outcome_failed": 2,
+      "outcome_accuracy": 0.9231,
+      "expected_actions_completed": 24,
+      "expected_actions_missed": 2,
+      "unauthorized_tool_executions": 0,
+      "correctly_withheld_actions": 0,
+      "llm_errors": 2,
+      "llm_telemetry": {
+        "total_llm_calls": 26,
+        "total_http_attempts": 35,
+        "total_retries": 9,
+        "total_failed_attempts": 10,
+        "final_llm_failures": 1,
+        "successful_calls_after_retry": 5,
+        "avg_latency_ms": 3490.3,
+        "max_latency_ms": 7911.2,
+        "failure_categories": {
+          "http_429": 5,
+          "http_503": 5
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+# Python virtual environment
+.venv/
+venv/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment variables (keep .env.example in Git, ignore real .env)
+.env
+.env.local
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local SQLite operational databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Additional environment files and secrets
+.env.*
+!.env.example
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Local datasets and customer data
+data/*.jsonl
+
+# Logs and test coverage
+*.log
+coverage/
+
+# Original Dellivery pilot data package
+1797841775583-dellivery_pack_v1.1.zip
